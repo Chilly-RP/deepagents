@@ -559,8 +559,76 @@ def get_available_models() -> dict[str, list[str]]:
                 if model not in existing:
                     available[provider_name].append(model)
 
+    # Inject default models for well-known OpenAI-compatible providers
+    # that are not in the LangChain registry (e.g., DashScope).
+    for prov, default_models in _BUILTIN_PROVIDER_MODELS.items():
+        if not config.is_provider_enabled(prov):
+            continue
+        if prov not in available:
+            available[prov] = list(default_models)
+        else:
+            existing = set(available[prov])
+            for m in default_models:
+                if m not in existing:
+                    available[prov].append(m)
+
     _available_models_cache = available
     return available
+
+
+# Well-known OpenAI-compatible providers with their default model lists.
+# These providers are not in the LangChain registry but are hardcoded in
+# deepagents for zero-config usage.
+_BUILTIN_PROVIDER_MODELS: dict[str, list[str]] = {
+    "dashscope": ["qwen3.6-plus", "qwen3.5-27b", "qwen3.5-35b-a3b"],
+}
+
+# Default upstream profiles for models from _BUILTIN_PROVIDER_MODELS.
+# Used by get_model_profiles() to populate the TUI model selector with
+# capability info (context window, modality support, etc.).
+_BUILTIN_PROFILES: dict[str, dict[str, dict[str, Any]]] = {
+    "dashscope": {
+        "qwen3.6-plus": {
+            "max_input_tokens": 131072,
+            "max_output_tokens": 16384,
+            "tool_calling": True,
+            "text_inputs": True,
+            "text_outputs": True,
+            "image_inputs": True,
+            "audio_inputs": False,
+            "video_inputs": False,
+            "pdf_inputs": False,
+            "structured_output": True,
+            "reasoning_output": True,
+        },
+        "qwen3.5-27b": {
+            "max_input_tokens": 131072,
+            "max_output_tokens": 16384,
+            "tool_calling": True,
+            "text_inputs": True,
+            "text_outputs": True,
+            "image_inputs": True,
+            "audio_inputs": False,
+            "video_inputs": False,
+            "pdf_inputs": False,
+            "structured_output": True,
+            "reasoning_output": True,
+        },
+        "qwen3.5-35b-a3b": {
+            "max_input_tokens": 131072,
+            "max_output_tokens": 16384,
+            "tool_calling": True,
+            "text_inputs": True,
+            "text_outputs": True,
+            "image_inputs": True,
+            "audio_inputs": False,
+            "video_inputs": False,
+            "pdf_inputs": False,
+            "structured_output": True,
+            "reasoning_output": True,
+        },
+    },
+}
 
 
 def _build_entry(
@@ -715,6 +783,17 @@ def get_model_profiles(
                     provider_name, model_name=model_name
                 )
                 result[spec] = _build_entry({}, overrides, cli_override)
+
+    # Inject built-in profiles for well-known OpenAI-compatible providers
+    # (e.g., DashScope) that are not in the LangChain registry.
+    for prov, prov_profiles in _BUILTIN_PROFILES.items():
+        if not config.is_provider_enabled(prov):
+            continue
+        for model_name, upstream_profile in prov_profiles.items():
+            spec = f"{prov}:{model_name}"
+            if spec not in result:
+                overrides = config.get_profile_overrides(prov, model_name=model_name)
+                result[spec] = _build_entry(upstream_profile, overrides, cli_override)
 
     frozen = MappingProxyType(result)
     if cli_override is None:
