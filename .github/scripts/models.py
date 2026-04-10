@@ -143,6 +143,11 @@ REGISTRY: tuple[Model, ...] = (
         "baseten:Qwen/Qwen3-Coder-480B-A35B-Instruct",
         frozenset({"eval:set0", "eval:baseten", "harbor:set0", "harbor:baseten"}),
     ),
+    # -- DashScope --
+    Model(
+        "dashscope:qwen3.6-plus",
+        frozenset({"eval:dashscope", "harbor:dashscope"}),
+    ),
     # -- Fireworks --
     Model(
         "fireworks:fireworks/deepseek-v3p2",

@@ -190,6 +190,17 @@ class ProviderConfig(TypedDict, total=False):
     base_url: str
     """Custom base URL."""
 
+    langchain_provider: str
+    """LangChain provider name to use instead of the config section name.
+
+    For OpenAI-compatible APIs (e.g., DashScope) that need their own config
+    section but should route through ``langchain-openai`` at runtime.
+
+    Example: ``langchain_provider = "openai"`` makes ``create_model`` call
+    ``init_chat_model(model, model_provider="openai", ...)`` while still
+    using this section for credentials, base_url, and profile overrides.
+    """
+
     # Level 2: arbitrary BaseChatModel classes
 
     class_path: str
@@ -228,6 +239,7 @@ PROVIDER_API_KEY_ENV: dict[str, str] = {
     "azure_openai": "AZURE_OPENAI_API_KEY",
     "baseten": "BASETEN_API_KEY",
     "cohere": "COHERE_API_KEY",
+    "dashscope": "DASHSCOPE_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
     "fireworks": "FIREWORKS_API_KEY",
     "google_genai": "GOOGLE_API_KEY",
@@ -1045,6 +1057,21 @@ class ModelConfig:
         """
         provider = self.providers.get(provider_name)
         return provider.get("class_path") if provider else None
+
+    def get_langchain_provider(self, provider_name: str) -> str | None:
+        """Get the LangChain provider override for a config provider.
+
+        When an OpenAI-compatible API (e.g., DashScope) needs its own config
+        section but should use a different LangChain provider at runtime.
+
+        Args:
+            provider_name: The provider to look up.
+
+        Returns:
+            LangChain provider name if overridden, ``None`` otherwise.
+        """
+        provider = self.providers.get(provider_name)
+        return provider.get("langchain_provider") if provider else None
 
     def get_kwargs(
         self, provider_name: str, *, model_name: str | None = None

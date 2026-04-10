@@ -1804,6 +1804,9 @@ def detect_provider(model_name: str) -> str | None:
     if model_lower.startswith(("nemotron", "nvidia/")):
         return "nvidia"
 
+    if model_lower.startswith("qwen"):
+        return "dashscope"
+
     return None
 
 
@@ -1849,6 +1852,20 @@ def _get_default_model_spec() -> str:
         "GOOGLE_CLOUD_PROJECT, or NVIDIA_API_KEY"
     )
     raise ModelConfigError(msg)
+
+
+_LANGCHAIN_PROVIDER_OVERRIDES: dict[str, str] = {
+    "dashscope": "openai",
+}
+"""Well-known providers that use a different LangChain provider at runtime.
+
+For OpenAI-compatible APIs (e.g., DashScope) that need their own config
+section for credentials and base_url, but should use ``langchain-openai``
+(``ChatOpenAI``) for the actual API calls.
+
+Values here are fallbacks — a ``langchain_provider`` key in the user's
+``config.toml`` takes precedence.
+"""
 
 
 _OPENROUTER_APP_URL = "https://pypi.org/project/deepagents-cli/"
@@ -1941,6 +1958,12 @@ def _get_provider_kwargs(
 
         check_openrouter_version()
         _apply_openrouter_defaults(result)
+
+    if provider == "dashscope":
+        result.setdefault(
+            "base_url",
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        )
 
     return result
 
@@ -2257,10 +2280,20 @@ def create_model(
     config = ModelConfig.load()
     class_path = config.get_class_path(provider) if provider else None
 
+    # Resolve LangChain provider — may differ from config provider for
+    # OpenAI-compatible APIs (e.g., DashScope routes through langchain-openai).
+    langchain_prov = provider
+    if provider and not class_path:
+        lp = config.get_langchain_provider(provider)
+        if not lp:
+            lp = _LANGCHAIN_PROVIDER_OVERRIDES.get(provider)
+        if lp:
+            langchain_prov = lp
+
     if class_path:
         model = _create_model_from_class(class_path, model_name, provider, kwargs)
     else:
-        model = _create_model_via_init(model_name, provider, kwargs)
+        model = _create_model_via_init(model_name, langchain_prov, kwargs)
 
     resolved_provider = provider or getattr(model, "_model_provider", provider)
 

@@ -93,6 +93,21 @@ def resolve_model(model: str | BaseChatModel) -> BaseChatModel:
     if model.startswith("openrouter:"):
         check_openrouter_version()
         return init_chat_model(model, **_openrouter_attribution_kwargs())
+    if model.startswith("dashscope:"):
+        import os
+
+        _, model_name = model.split(":", 1)
+        kwargs: dict[str, str] = {
+            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        }
+        api_key = os.environ.get("DASHSCOPE_API_KEY")
+        if api_key:
+            kwargs["api_key"] = api_key
+        return init_chat_model(
+            model_name,
+            model_provider="openai",
+            **kwargs,
+        )
     return init_chat_model(model)
 
 
